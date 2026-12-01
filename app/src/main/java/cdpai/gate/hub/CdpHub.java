@@ -130,13 +130,14 @@ public final class CdpHub {
         return err;
     }
 
-    /// Runs on the one browser-reader thread; returns when the browser's end of the pipe closes.
+    /// Runs on the one browser-reader thread; returns only when the pipe ends or cannot be read; a message that cannot be handled is dropped, never the link.
     public void pumpBrowserMessages() {
-        try {
+        while (true) {
             String raw;
-            while ((raw = browser.readFrame()) != null) handleBrowserMessage(raw);
-        } catch (RuntimeException ignored) {
-            // broken pipe: the browser has exited
+            try { raw = browser.readFrame(); } catch (RuntimeException e) { break; }
+            if (raw == null) break;
+            try { handleBrowserMessage(raw); }
+            catch (RuntimeException e) { System.err.println("cdpgate: one browser message could not be handled (" + e + "); the link stays up"); }
         }
         pending.values().forEach(p -> { if (p.internal() != null) p.internal().cancel(true); });
     }

@@ -38,6 +38,7 @@ public final class BrowserSupervisor {
     volatile Consumer<String> status = s -> {};
     volatile Consumer<String> onStopped = m -> {};
     volatile String lastStatus = "starting";
+    volatile long lostPid = -1;
 
     public BrowserSupervisor(GateSettings settings) { this.settings = settings; }
 
@@ -105,6 +106,8 @@ public final class BrowserSupervisor {
         var existing = ExistingBrowser.find(settings);
         if (existing.isEmpty()) return true;
         for (var b : existing) {
+            if (b.pid() == lostPid) { status.accept("closing the " + browserName() + " whose link was lost (pid " + b.pid() + ")"); b.closeWindows(); b.waitForExit(30_000); }
+            if (!b.alive()) continue;
             status.accept("waiting for you to quit the running " + browserName() + " (pid " + b.pid() + ")");
             var asked = false;
             while (!b.waitForExit(asked ? 1500 : 0)) {
@@ -116,6 +119,7 @@ public final class BrowserSupervisor {
                 }
             }
         }
+        lostPid = -1;
         waitForChildren();
         return true;
     }
@@ -143,9 +147,10 @@ public final class BrowserSupervisor {
         if (h != null) h.disconnectAll();
         for (var i = 0; i < 12 && which.isAlive(); i++) ProfileLoader.sleep(250);
         var stillAlive = which.isAlive();
+        lostPid = stillAlive ? which.pid() : -1;
         which.close();
         var why = stillAlive
-            ? "lost the link to " + browserName() + " (pid " + which.pid() + ") although it is still running; quit it and start it again from the tray"
+            ? "lost the link to " + browserName() + " (pid " + which.pid() + ") although it is still running; choose Start in the tray and cdpgate closes it and relaunches it under its protection, tabs restored"
             : browserName() + " has exited; cdpgate keeps guarding, start it again from the tray";
         status.accept(why);
         onStopped.accept(why);
