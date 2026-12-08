@@ -116,7 +116,7 @@ cdpg approve                  ask for approval, touch nothing
 cdpg trust                    long approval for the agent session
 cdpg send <method> [params]   one CDP call, reply as JSON
 cdpg listen                   stream target events within your scope
-cdpg admin                    memory, tabs, discard, extensions
+cdpg admin                    memory, pages (tabs per process), tabs, discard, extensions
 cdpg inventory                scripts earlier sessions already built
 ```
 
