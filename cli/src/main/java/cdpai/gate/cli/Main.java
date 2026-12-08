@@ -8,7 +8,7 @@ import picocli.CommandLine.Command;
 @Command(name = "cdpg", mixinStandardHelpOptions = true, version = "cdpg 0.2",
     description = {"Gated CDP access through cdpgate's pipe.",
         "Start with `cdpg profiles`, then ask for only what you need: cdpg send Target.getTargets --profiles Work --domains youtube.com"},
-    subcommands = {ProfilesCommand.class, GrantsCommand.class, ApproveCommand.class, TrustCommand.class, SendCommand.class, ListenCommand.class, AdminCommand.class, InventoryCommand.class},
+    subcommands = {ProfilesCommand.class, GrantsCommand.class, BusyCommand.class, ApproveCommand.class, TrustCommand.class, SendCommand.class, ListenCommand.class, AdminCommand.class, InventoryCommand.class},
     footerHeading = "%nFor an agent session:%n",
     footer = {
         "  cdpgate owns the browser over a pipe; there is no debug port, so curl to localhost:<port> will not work.",

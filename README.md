@@ -111,6 +111,7 @@ The `jrexe` profile builds the launcher executables and records each jar's check
 ```
 cdpg profiles                 profiles and whether each is loaded (no approval)
 cdpg grants                   approvals in force now (no approval)
+cdpg busy vivaldi --json      is anything connected now? exit 0 no, 10 yes, 3 unknown (no approval)
 cdpg approve                  ask for approval, touch nothing
 cdpg trust                    long approval for the agent session
 cdpg send <method> [params]   one CDP call, reply as JSON
