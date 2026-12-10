@@ -69,13 +69,6 @@ public class UiSnapshotTrial {
         Thread.sleep(300);
         shoot(out, "home", () -> tray[0].home().show());
         shoot(out, "about", () -> AboutWindow.show(brand, "guards the browser: its DevTools link", "https://github.com/cdpai/gate"));
-        shoot(out, "tray-popup", () -> new leasegate.tray.TrayMenu(brand.icon(), "cdpgate", "#E5383B", () -> "browser running · 3 profiles · 1 approval", () -> List.of(
-            TrayShell.item("Open the cdpgate window", () -> {}), TrayShell.item("Who has access…", () -> {}),
-            new javafx.scene.control.SeparatorMenuItem(), TrayShell.item("Start Vivaldi under cdpgate", () -> {}),
-            new javafx.scene.control.SeparatorMenuItem(), TrayShell.item("Blanket mode for testing (up to 4 h)…", () -> {}),
-            TrayShell.item("Revoke every attested approval now", () -> {}), new javafx.scene.control.SeparatorMenuItem(),
-            TrayShell.item("Check for updates…", () -> {}), TrayShell.item("About cdpgate", () -> {}),
-            new javafx.scene.control.SeparatorMenuItem(), TrayShell.item("Quit cdpgate (Vivaldi closes too)", () -> {}))).show(1500, 900));
         shoot(out, "existing-browser", () -> new ExistingBrowserDialog(brand).build(new ExistingBrowser(ProcessHandle.current().pid(), "vivaldi.exe", 1), new java.util.concurrent.CompletableFuture<>()));
         System.exit(0);
     }
