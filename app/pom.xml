@@ -139,7 +139,7 @@
                     <plugin>
                         <groupId>io.github.jarrunner</groupId>
                         <artifactId>jr-maven-plugin</artifactId>
-                        <version>1.10.0</version>
+                        <version>1.11.0-SNAPSHOT</version>
                         <executions>
                             <execution>
                                 <goals>
@@ -192,6 +192,7 @@
                         <groupId>io.github.jarrunner</groupId>
                         <artifactId>jr-maven-plugin</artifactId>
                         <configuration>
+                            <nativeName>cdpgate</nativeName>
                             <nativeLibraries>
                                 <nativeLibrary><platform>windows-x86_64</platform><file>${project.basedir}/../build/native/cdpgate.dll</file></nativeLibrary>
                             </nativeLibraries>

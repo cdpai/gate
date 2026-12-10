@@ -18,6 +18,12 @@ jobs:
           git clone --depth 1 --branch fxtray-0.4.1 https://github.com/leasegate/leasegate.git $env:RUNNER_TEMP\leasegate
           mvn -B -q -f $env:RUNNER_TEMP\leasegate\pom.xml install -DskipTests
           if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Build jr-maven-plugin from its branch (until it is released)
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch native-name https://github.com/jarrunner/jr-maven-plugin.git $env:RUNNER_TEMP\jrmp
+          mvn -B -q -f $env:RUNNER_TEMP\jrmp\pom.xml install -DskipTests
+          if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: Build the jars and run the offline trials
         shell: pwsh
         run: |

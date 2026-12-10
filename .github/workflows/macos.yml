@@ -28,6 +28,8 @@ jobs:
         run: |
           git clone --depth 1 --branch fxtray-0.4.1 https://github.com/leasegate/leasegate.git "$RUNNER_TEMP/leasegate"
           mvn -B -ntp -q -f "$RUNNER_TEMP/leasegate/pom.xml" install -DskipTests
+          git clone --depth 1 --branch native-name https://github.com/jarrunner/jr-maven-plugin.git "$RUNNER_TEMP/jrmp"
+          mvn -B -ntp -q -f "$RUNNER_TEMP/jrmp/pom.xml" install -DskipTests
       - name: build every module and the macOS binaries
         run: |
           sw_vers; uname -m
