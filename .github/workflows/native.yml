@@ -1,0 +1,63 @@
+# Builds the one Windows native library behind cdpgate.exe and cdpg.exe, and drives both over a real Chrome.
+name: Native
+on:
+  push:
+    branches: [jr110-native]
+  workflow_dispatch:
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: graalvm/setup-graalvm@v1
+        with: { distribution: graalvm, java-version: '25', cache: maven, github-token: '${{ secrets.GITHUB_TOKEN }}' }
+      - name: Build leasegate from its branch (until it is on Maven Central)
+        shell: pwsh
+        run: |
+          git clone --depth 1 --branch fxtray-0.4.1 https://github.com/leasegate/leasegate.git $env:RUNNER_TEMP\leasegate
+          mvn -B -q -f $env:RUNNER_TEMP\leasegate\pom.xml install -DskipTests
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: Build the jars and run the offline trials
+        shell: pwsh
+        run: |
+          mvn -B -q install -DskipTests
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          mvn -B -q -pl app test-compile "dependency:build-classpath" "-Dmdep.outputFile=target/cp.txt"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $cp = "app/target/classes;app/target/test-classes;$(Get-Content app/target/cp.txt)"
+          foreach ($t in 'cdpai.gate.trial.CdpRulesTrial', 'cdpai.gate.trial.ScopePolicyTrial', 'cdpai.gate.browser.ProfileBindByTabTrial') {
+            java -cp $cp $t
+            if ($LASTEXITCODE -ne 0) { throw "$t failed" }
+          }
+          java -cp $cp cdpai.gate.trial.PrepareTrialHome trialpassphrase "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" "$env:RUNNER_TEMP\browser-data"
+      - name: Drive it on the JVM, tracing what native-image must be told
+        shell: pwsh
+        run: ./ci/ui-smoke.ps1 -Mode jvm
+      - name: Build the native library
+        shell: pwsh
+        run: |
+          foreach ($m in 'app', 'cli') {
+            $meta = New-Item -ItemType Directory -Force "$m\src\main\resources\META-INF\native-image\io.github.cdpai\traced-$m"
+            Copy-Item "build\agent\$m\*" $meta -Recurse
+          }
+          mvn -B -Pnative package -DskipTests
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          New-Item -ItemType Directory -Force build\native | Out-Null
+          Copy-Item cli\target\cdpgate.dll build\native\
+      - name: Build the exes around it
+        run: mvn -B -Djrexe "-Djr.source=url" -DskipTests clean package
+      - name: Drive it on the native library
+        shell: pwsh
+        run: |
+          Remove-Item "$env:RUNNER_TEMP\browser-data\Default\Sessions" -Recurse -Force -ErrorAction SilentlyContinue
+          ./ci/ui-smoke.ps1 -Mode native
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: cdpgate-build
+          path: |
+            app/target/jr/release/
+            cli/target/jr/release/
+            build/smoke/
+            build/agent/

@@ -182,5 +182,23 @@
                 </plugins>
             </build>
         </profile>
+        <!-- The exe offers the native library when CI has put one in build/native; without it the jar runs. -->
+        <profile>
+            <id>jrnative</id>
+            <activation><file><exists>${project.basedir}/../build/native/cdpgate.dll</exists></file></activation>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>io.github.jarrunner</groupId>
+                        <artifactId>jr-maven-plugin</artifactId>
+                        <configuration>
+                            <nativeLibraries>
+                                <nativeLibrary><platform>windows-x86_64</platform><file>${project.basedir}/../build/native/cdpgate.dll</file></nativeLibrary>
+                            </nativeLibraries>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
     </profiles>
 </project>
