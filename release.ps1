@@ -59,6 +59,8 @@ $src = Join-Path $work 'src'
 New-Item -ItemType Directory -Path $src | Out-Null
 tar -xf $tar -C $src
 if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
+# CI builds the native library before this script; git archive leaves it out, so it is copied in.
+if (Test-Path build\native) { New-Item -ItemType Directory -Force (Join-Path $src 'build') | Out-Null; Copy-Item build\native (Join-Path $src 'build') -Recurse }
 
 # -Djrexe.version names the exe's own version; -Djrexe.channel keeps a beta off the stable channel;
 # -Djr.updateMergeFrom keeps the releases and channels already in the site's update file.
@@ -92,6 +94,7 @@ Copy-Item (Join-Path $src 'cli\target\jr\release\*') $all -Force
 # 2. One run per Mac architecture, each with that architecture's JavaFX natives in its own jar (cdpgate-<sha8>.jar,
 # a new name since the bytes differ) and merging the update file of the run before, so the last lists every platform.
 # AOT off on the Mac (the cdpgate.aot property in the parent pom).
+Remove-Item (Join-Path $src 'build') -Recurse -Force -ErrorAction SilentlyContinue
 foreach ($m in @(@('arm64', 'mac-aarch64'), @('x86_64', 'mac'))) {
     Build @('-pl', 'app', '-am', "-Djavafx.platform=$($m[1])", '-Djr.platforms=macos', "-Djr.macosArchitecture=$($m[0])",
             '-Dcdpgate.aot=false', "-Djr.updateMergeFrom=$(Join-Path $all "$name.update.json")")
