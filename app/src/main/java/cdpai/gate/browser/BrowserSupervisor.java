@@ -80,6 +80,7 @@ public final class BrowserSupervisor {
         var inventory = new TargetInventory();
         var l = new ProfileLoader(settings, profiles, inventory);
         loader = l;
+        l.closeTab = id -> { var h = hub; if (h != null) h.internalCall("Target.closeTarget", JsonNodeFactory.instance.objectNode().put("targetId", id)); };
         hub = new CdpHub(vivaldi.cdp(), inventory, profiles::dirOf,
             new TabPlacement(this::defaultContext, profiles::dirOf, d -> profiles.contextOf(d).orElse(null), l::openTab));
         loader.holdIdentification(true);
@@ -154,6 +155,19 @@ public final class BrowserSupervisor {
             : browserName() + " has exited; cdpgate keeps guarding, start it again from the tray";
         status.accept(why);
         onStopped.accept(why);
+    }
+
+    /// What cdpgate can see of the browser right now, for `cdpg profiles`: the profiles the disk shows as open
+    /// (null where the disk gives no evidence), how many contexts the browser has announced, and how many of
+    /// those no profile is bound to. Null while the browser is not running under cdpgate.
+    public record Census(java.util.Set<String> diskLoaded, int contexts, int unboundContexts) {}
+
+    public Census census() {
+        var h = hub;
+        if (h == null || state != State.RUNNING) return null;
+        var disk = LoadedProfiles.scan(settings.effectiveUserDataDir(), profiles.profiles().stream().map(BrowserProfile::dir).toList());
+        var ctxs = h.inventory().contexts();
+        return new Census(disk, ctxs.size(), (int) ctxs.stream().filter(c -> !profiles.isBound(c)).count());
     }
 
     /// The context the browser currently treats as default -- the profile used last.

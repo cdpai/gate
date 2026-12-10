@@ -24,7 +24,9 @@ final class ProfilesCommand implements Callable<Integer> {
             System.out.println("dir\tname\tloaded");
             for (var p : r.path("profiles"))
                 System.out.println(p.path("dir").asText() + "\t" + p.path("name").asText() + "\t"
-                    + (p.path("loaded").asBoolean() ? (p.path("inferred").asBoolean() ? "yes (inferred)" : "yes") : "no"));
+                    + (p.path("loaded").asBoolean() ? (p.path("inferred").asBoolean() ? "yes (inferred)" : "yes")
+                        : p.path("open").asBoolean() ? "open, not bound yet" : "no"));
+            if (r.hasNonNull("note")) System.out.println("note: " + r.path("note").asText());
             return 0;
         } catch (GateDeniedException e) {
             System.err.println("cdpg: " + e.getMessage());

@@ -43,7 +43,7 @@ final class ConnectionHandler {
             v2 = true;
             switch (hs.get().op()) {
                 case "profiles" -> { io.writeFrame(GateReplies.profiles(server.browser.browserName(),
-                    server.browser.hub() != null, server.browser.profiles().entries())); io.close(); }
+                    server.browser.hub() != null, server.browser.profiles().entries(), server.browser.census())); io.close(); }
                 case "grants" -> { io.writeFrame(GateReplies.grants(server.engine, server.browser.profiles())); io.close(); }
                 case "connect" -> connect(hs.get(), null, null);
                 case "trust" -> trust(hs.get());

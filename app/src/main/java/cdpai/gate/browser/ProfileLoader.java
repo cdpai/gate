@@ -53,8 +53,10 @@ final class ProfileLoader {
                     System.err.println("cdpgate: profile " + profiles.nameOf(dir) + " is loaded; bound to context " + unbound.getFirst() + " without opening a window");
                     return true;
                 }
-                System.err.println("cdpgate: profile " + profiles.nameOf(dir) + " is loaded but " + unbound.size() + " contexts are unbound; not opening a window");
-                return false;
+                // PRP 0002: several loaded profiles and several unbound contexts -- the disk cannot say which
+                // context is this profile (tryIdentify fails closed on that, for good). The browser can.
+                System.err.println("cdpgate: profile " + profiles.nameOf(dir) + " is loaded but " + unbound.size() + " contexts are unbound; asking the browser with a blank tab");
+                return bindByTab(dir);
             }
         } catch (Exception e) { System.err.println("cdpgate: could not check whether " + dir + " is loaded: " + e.getMessage()); }
         handingOff = true;
@@ -72,6 +74,59 @@ final class ProfileLoader {
             System.err.println("cdpgate: could not open profile " + dir + ": " + e.getMessage());
             return false;
         } finally { handingOff = false; }
+    }
+
+    /// How a hand-off command is started; a trial replaces it.
+    volatile java.util.function.Consumer<java.util.List<String>> launcher = cmd -> {
+        try { new ProcessBuilder(cmd).start(); } catch (Exception e) { throw new IllegalStateException(e); }
+    };
+    /// Closes a page by target id; the supervisor wires it to the hub.
+    volatile java.util.function.Consumer<String> closeTab = id -> {};
+
+    /// Binds a profile the disk shows as loaded when more than one context is unbound. The browser is asked
+    /// to open a blank tab in that profile (`--profile-directory=dir about:blank` reaches the running
+    /// browser); the new page's context is that profile's. Binds only when every new page landed in ONE
+    /// context that nothing else owns, and closes the helper tab again when the profile has other pages.
+    boolean bindByTab(String dir) {
+        handingOff = true;
+        try {
+            var before = new HashSet<>(inventory.view().keySet());
+            launcher.accept(handoff(dir, "about:blank"));
+            var deadline = System.currentTimeMillis() + HANDOFF_TIMEOUT_MS;
+            while (System.currentTimeMillis() < deadline) {
+                if (!newPages(before).isEmpty()) {
+                    sleep(500);   // a second new page, in another context, would make this ambiguous
+                    var fresh = newPages(before);
+                    var ctxs = fresh.stream().map(e -> e.getValue().browserContextId()).distinct().toList();
+                    if (ctxs.size() != 1) {
+                        System.err.println("cdpgate: " + profiles.nameOf(dir) + ": new pages appeared in " + ctxs.size() + " contexts; not binding");
+                        return false;
+                    }
+                    var ctx = ctxs.getFirst();
+                    if (profiles.isBound(ctx)) {
+                        System.err.println("cdpgate: " + profiles.nameOf(dir) + ": the blank tab opened in context " + ctx + ", already bound to " + profiles.nameOf(profiles.dirOf(ctx)) + "; not binding");
+                        return false;
+                    }
+                    profiles.bind(ctx, dir, false);
+                    System.err.println("cdpgate: profile " + profiles.nameOf(dir) + " bound to context " + ctx + " by a blank tab it opened");
+                    var pagesThere = inventory.view().values().stream()
+                        .filter(t -> "page".equals(t.type()) && ctx.equals(t.browserContextId())).count();
+                    if (pagesThere > fresh.size()) fresh.forEach(e -> closeTab.accept(e.getKey()));
+                    return true;
+                }
+                sleep(200);
+            }
+            System.err.println("cdpgate: " + profiles.nameOf(dir) + ": no tab appeared after the hand-off; not binding");
+            return false;
+        } catch (Exception e) {
+            System.err.println("cdpgate: could not bind " + dir + " by a blank tab: " + e.getMessage());
+            return false;
+        } finally { handingOff = false; }
+    }
+
+    private java.util.List<java.util.Map.Entry<String, cdpai.gate.access.ScopePolicy.TargetMeta>> newPages(java.util.Set<String> before) {
+        return inventory.view().entrySet().stream()
+            .filter(e -> !before.contains(e.getKey()) && "page".equals(e.getValue().type()) && e.getValue().browserContextId() != null).toList();
     }
 
     /// Opens `url` in profile `dir` by hand-off and answers with the id of the page that appears there.

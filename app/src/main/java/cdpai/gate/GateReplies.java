@@ -6,6 +6,7 @@ import java.util.List;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import cdpai.gate.access.CdpScope;
+import cdpai.gate.browser.BrowserSupervisor;
 import cdpai.gate.browser.ProfileMap;
 import leasegate.core.LeaseEngine;
 import leasegate.core.Replies;
@@ -38,14 +39,40 @@ final class GateReplies {
             + " -- a keyed app scoped both ways can be approved for up to 30 days";
     }
 
-    static String profiles(String browser, boolean running, List<ProfileMap.Entry> entries) {
+    static String profiles(String browser, boolean running, List<ProfileMap.Entry> entries, BrowserSupervisor.Census census) {
         var g = M.createObjectNode().put("ok", true).put("browser", browser).put("running", running);
         var arr = g.putArray("profiles");
-        for (var e : entries)
-            arr.addObject().put("dir", e.dir()).put("name", e.name()).put("loaded", e.contextId() != null)
+        for (var e : entries) {
+            var n = arr.addObject().put("dir", e.dir()).put("name", e.name()).put("loaded", e.contextId() != null)
                 .put("contextId", e.contextId()).put("inferred", e.inferred());
+            if (census != null && census.diskLoaded() != null) n.put("open", census.diskLoaded().contains(e.dir()));
+        }
+        if (census != null) {
+            g.put("contexts", census.contexts()).put("unboundContexts", census.unboundContexts());
+            var note = note(entries, census);
+            if (note != null) g.put("note", note);
+        }
         g.put("hint", "request profiles by name or dir; a profile that is not loaded is opened when the request is approved");
         return Replies.wrap(g);
+    }
+
+    /// Why a running browser shows no (or fewer) bound profiles than are open; null when nothing is amiss.
+    static String note(List<ProfileMap.Entry> entries, BrowserSupervisor.Census c) {
+        var bound = entries.stream().filter(e -> e.contextId() != null).count();
+        var open = c.diskLoaded() == null ? List.<String>of()
+            : entries.stream().filter(e -> e.contextId() == null && c.diskLoaded().contains(e.dir())).map(ProfileMap.Entry::name).toList();
+        if (bound == 0 && c.contexts() == 0)
+            return "the browser is running but cdpgate has seen no window of it (0 contexts): its link to the browser is stale or the browser is still starting."
+                + " Choose Start in the cdpgate tray; if that does not help, quit the browser and start it again from the tray.";
+        if (!open.isEmpty())
+            return "open in the browser but not yet tied to a browser context by cdpgate: " + String.join(", ", open) + " (" + c.unboundContexts() + " unbound context(s))."
+                + (bound == 0 ? " No profile is bound at all." : "")
+                + " Each is tied when a request names it: cdpgate then opens one blank tab in that profile to learn which context it is, and closes it again."
+                + " Nothing else is opened.";
+        if (bound == 0)
+            return "the browser has " + c.contexts() + " context(s) but none is bound to a profile and the disk shows no profile open;"
+                + " a profile is opened, and bound, when a request that names it is approved.";
+        return null;
     }
 
     /// Who has access right now, as the access window shows it. No key material: public keys stay
