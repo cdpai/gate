@@ -32,14 +32,20 @@ function Start-Program($which, $arguments, $label, $stdin) {
     $null = $p.Handle   # without this ExitCode stays empty
     $p
 }
-# One cdpg call to its end; answers its stdout.
-function Cdpg($label, [string[]]$arguments, $stdin, [switch]$MayFail) {
+# One cdpg call to its end; answers its stdout. -Approve answers the window it raises (F2, then the passphrase if asked).
+function Cdpg($label, [string[]]$arguments, $stdin, [switch]$Approve) {
+    # a tracing agent that was killed leaves its lock behind, and the next one refuses to run
+    Remove-Item "$root\build\agent\cli\.lock" -Force -ErrorAction SilentlyContinue
     $p = Start-Program 'cdpg' $arguments $label $stdin
-    if (-not $p.WaitForExit(90000)) { $p.Kill(); Shot "$label-hung"; if (-not $MayFail) { throw "cdpg $label did not finish" } }
+    if ($Approve -and -not $p.WaitForExit(12000)) {
+        Shot "$label-window"; Type-In '{F2}'
+        if (-not $p.WaitForExit(6000)) { Shot "$label-after-f2"; Type-In "$Pass{ENTER}" }
+    }
+    if (-not $p.WaitForExit(60000)) { $p.Kill(); Shot "$label-hung"; throw "cdpg $label did not finish" }
     $text = Get-Content "$out\$label.out.txt" -Raw -ErrorAction SilentlyContinue
     Write-Host "--- cdpg $label (exit $($p.ExitCode))"; Write-Host $text
     Get-Content "$out\$label.err.txt" -ErrorAction SilentlyContinue | Select-Object -First 30 | Write-Host
-    if ($p.ExitCode -ne 0 -and -not $MayFail) { throw "cdpg $label failed" }
+    if ($p.ExitCode -ne 0) { throw "cdpg $label failed" }
     "$text"
 }
 
@@ -66,10 +72,10 @@ try {
     if ($title -notmatch 'Example Domain') { throw 'the page did not answer' }
     Shot '5-driven'
     $null = Cdpg 'grants' @('grants')
-    $null = Cdpg 'busy' @('busy') -MayFail
-    $null = Cdpg 'inventory' @('inventory', 'list') -MayFail
-    $null = Cdpg 'memory' @('admin', 'memory') -MayFail
-    $null = Cdpg 'keyed' (@('send', 'Target.getTargets', '--key', 'trial', '--timeout', '8000') + $scope) -MayFail
+    $null = Cdpg 'busy' @('busy', 'vivaldi', '--json')
+    $null = Cdpg 'inventory' @('inventory', 'list') -Approve
+    $null = Cdpg 'memory' @('admin', 'memory') -Approve
+    $null = Cdpg 'keyed' (@('send', 'Target.getTargets', '--key', 'trial') + $scope) -Approve
     Shot '6-keyed'
 } finally {
     Shot '9-end'
