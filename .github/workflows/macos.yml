@@ -38,6 +38,11 @@ jobs:
           file app/target/jr/macos/cdpgate cli/target/jr/macos/cdpg
       - name: cdpg answers
         run: cli/target/jr/macos/cdpg --help
+      - name: the tray on a Mac
+        run: |
+          mvn -B -ntp -q -pl app test-compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt
+          java --enable-native-access=ALL-UNNAMED -cp "app/target/classes:app/target/test-classes:$(cat app/target/cp.txt)" cdpai.gate.trial.TrayMacTrial 2>&1 | tee tray.log
+          ! grep -E "Exception|Error" tray.log
 
   release:
     if: github.event_name == 'workflow_dispatch' && inputs.tag != ''

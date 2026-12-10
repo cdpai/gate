@@ -162,6 +162,7 @@
                             <javaVersion>25+</javaVersion>
                             <jvmMode>dll</jvmMode>
                             <aot>${cdpgate.aot}</aot>
+                            <macosPermissions><appleEvents>cdpgate shows its notifications through AppleScript.</appleEvents></macosPermissions>
                             <!-- Memory: capped, and given back when idle. Serial shrinks the heap after a full collection,
                                  and leasegate's idle trim (after 2 quiet minutes) empties the working set. Browser
                                  traffic may still spike up to the cap. -->
