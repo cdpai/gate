@@ -7,6 +7,7 @@ import javafx.application.Platform;
 import javafx.stage.Stage;
 
 import cdpai.gate.GateServer;
+import cdpai.gate.UnlockWaiting;
 import cdpai.gate.access.CdpRules;
 import cdpai.gate.access.CdpScope;
 import cdpai.gate.browser.BrowserSupervisor;
@@ -30,6 +31,7 @@ public final class GateApp extends Application {
 
     GateSettings settings;
     PassphraseGate passphraseGate;
+    Path passphraseStore = HOME.resolve("passphrase.json");
     Path keyedStorePath = HOME.resolve("keyed-apps.json");
 
     public static void main(String[] args) {
@@ -42,17 +44,17 @@ public final class GateApp extends Application {
         Platform.setImplicitExit(false);
         var a = getParameters().getRaw();
         settings = GateSettings.load();
-        passphraseGate = new PassphraseGate(HOME.resolve("passphrase.json"));
         for (var i = 0; i + 1 < a.size(); i += 2) {
             var v = a.get(i + 1);
             switch (a.get(i)) {
                 case "--user-data-dir" -> settings = settings.withUserDataDir(v);
                 case "--pipe" -> settings = settings.withPipe(v);
-                case "--passphrase-store" -> passphraseGate = new PassphraseGate(Path.of(v));
+                case "--passphrase-store" -> passphraseStore = Path.of(v);
                 case "--keyed-store" -> keyedStorePath = Path.of(v);
                 default -> throw new IllegalArgumentException("unknown option " + a.get(i));
             }
         }
+        passphraseGate = new PassphraseGate(passphraseStore);
     }
 
     @Override public void start(Stage primaryStage) {
@@ -63,7 +65,10 @@ public final class GateApp extends Application {
         }
         primaryStage.setTitle("cdpgate");
         var brand = new Brand("cdpgate", "#E5383B", new GateIcons(GateApp.class, "cdpgate"));
-        PassphraseUnlockDialog.unlockOrSetup(passphraseGate, brand);
+        if (passphraseGate.hasPassphrase()) UnlockWaiting.mark(passphraseStore);
+        PassphraseUnlockDialog.unlockOrSetup(passphraseGate, brand,
+            "If it is ever forgotten, the command cdpgate reset-passphrase (or the tray's Reset passphrase…) sets a new one.");
+        UnlockWaiting.clear(passphraseStore);
 
         var browser = new BrowserSupervisor(settings);
         var rules = new CdpRules(browser.profiles());
@@ -79,6 +84,7 @@ public final class GateApp extends Application {
         var memory = new MemoryWindow(brand, browser::hub);
         tray.addItem(startItem)
             .addItem(TrayShell.item("Browser memory…", memory::show))
+            .addItem(TrayShell.item("Reset passphrase…", () -> ResetPassphraseDialog.show(passphraseGate, brand)))
             .onRefresh(() -> { var stopped = browser.state() == BrowserSupervisor.State.STOPPED; if (startItem.isDisable() == stopped) startItem.setDisable(!stopped); })
             .describe("guards the browser: its DevTools link", "https://github.com/cdpai/gate")
             .quit("Quit cdpgate (Vivaldi closes too)", browser::quitBrowser)

@@ -54,6 +54,15 @@ Five minutes before an approval with a live connection ends, a small window offe
 
 The tray also lists every approval in force, with who holds it, its scope and the time left, and lets you end any of them.
 
+### A forgotten passphrase
+
+The passphrase protects no stored secret: cdpgate keeps only its hash. So a forgotten one is simply replaced, after you confirm.
+
+- From a terminal: `cdpgate reset-passphrase`. It asks you to type `yes`, closes a cdpgate that is waiting at its unlock window, keeps the old hash file beside it (renamed `<name>.reset-<time>`), and starts cdpgate, which asks for a new passphrase. If cdpgate is running and unlocked, it leaves it alone and points you to the tray.
+- From the tray, while cdpgate is unlocked: "Reset passphrase…". F2 confirms, then you type the new passphrase twice. Nothing changes until it is set.
+
+The passphrase is a check that a person, not a program, approves the widest requests: an agent cannot type a passphrase it does not know. It is not a wall against a program that runs as you, which can reach your browser profile without cdpgate.
+
 ## Using it with an AI agent
 
 An agent session starts by asking once for the scope it needs, and then works without further windows.
