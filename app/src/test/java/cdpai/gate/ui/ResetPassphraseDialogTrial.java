@@ -34,11 +34,12 @@ public final class ResetPassphraseDialogTrial {
         run = open(gate, brand);
         press(window("reset the passphrase"), KeyCode.F2);
         var set = window("set a new passphrase");
-        fill(set, "new-pass", "other-pass", "");
+        fill(set, "new-pass", "other-pass", "", true);
         check(gate.verify("old-pass") && set.isShowing(), "two different entries change nothing and the window stays");
-        var told = closeWhenShown("The new passphrase is set.");
-        fill(set, "new-pass", "new-pass", "in the office vault");
-        run.get(10, TimeUnit.SECONDS);
+        var told = noticed("The new passphrase is set.");
+        fill(set, "new-pass", "new-pass", "in the office vault", false);
+        enter(set);
+        for (var i = 0; i < 100 && !(told.isDone() && gate.verify("new-pass")); i++) Thread.sleep(100);
         check(told.isDone(), "the notice says the new passphrase is set");
         check(gate.verify("new-pass") && !gate.verify("old-pass"), "matching entries set the new passphrase");
         var reread = new PassphraseGate(store);
@@ -47,14 +48,15 @@ public final class ResetPassphraseDialogTrial {
         System.exit(0);
     }
 
-    /// A notice waits for its own answer inside the window that opened it, where queued work of this
-    /// trial would not run; so it is answered as soon as it shows, and only noted here.
-    static CompletableFuture<Void> closeWhenShown(String text) throws Exception {
+    /// Completes when a window showing `text` appears. The notice then waits for a person's Esc, inside
+    /// the window that opened it, where no queued work of this trial runs any more: so the trial checks
+    /// what it needs (the notice, the gate, the file) and ends without answering it.
+    static CompletableFuture<Void> noticed(String text) throws Exception {
         var seen = new CompletableFuture<Void>();
         fx(() -> {
             Window.getWindows().addListener((javafx.collections.ListChangeListener<Window>) c -> {
                 while (c.next()) c.getAddedSubList().forEach(w -> w.addEventHandler(WindowEvent.WINDOW_SHOWN, e -> {
-                    if (w.getScene() != null && texts(w.getScene().getRoot()).contains(text)) { seen.complete(null); ((Stage) w).close(); }
+                    if (w.getScene() != null && texts(w.getScene().getRoot()).contains(text)) seen.complete(null);
                 }));
             });
             return null;
@@ -96,17 +98,34 @@ public final class ResetPassphraseDialogTrial {
         Thread.sleep(500);
     }
 
-    static void fill(Stage s, String fresh, String again, String hint) throws Exception {
+    /// `submit` presses the button from here; that is only safe when it opens no further window.
+    static void fill(Stage s, String fresh, String again, String hint, boolean submit) throws Exception {
         fx(() -> {
             var secrets = all(s.getScene().getRoot(), SecretField.class);
             secrets.get(0).setText(fresh);
             secrets.get(1).setText(again);
             all(s.getScene().getRoot(), TextField.class).stream().filter(t -> t.getPromptText() != null && t.getPromptText().startsWith("e.g."))
                 .findFirst().orElseThrow().setText(hint);
-            all(s.getScene().getRoot(), Button.class).stream().filter(b -> b.getText().contains("Set passphrase")).findFirst().orElseThrow().fire();
+            if (submit) all(s.getScene().getRoot(), Button.class).stream().filter(b -> b.getText().contains("Set passphrase")).findFirst().orElseThrow().fire();
             return null;
         });
         Thread.sleep(500);
+    }
+
+    /// A real Enter through the operating system's input queue, for the default button. Pressed from
+    /// queued FX work, a button that opens a window waiting for its answer stops all further queued work
+    /// (pulses included); a key from the input queue does not.
+    static void enter(Stage s) throws Exception {
+        fx(() -> { s.toFront(); s.requestFocus(); return null; });
+        Thread.sleep(700);
+        fx(() -> {
+            if (!s.isFocused()) throw new IllegalStateException("the window does not have the focus: no key is sent, it would go to another program");
+            var robot = new javafx.scene.robot.Robot();
+            robot.keyPress(KeyCode.ENTER);
+            robot.keyRelease(KeyCode.ENTER);
+            return null;
+        });
+        Thread.sleep(1500);
     }
 
     static <T> List<T> all(Node n, Class<T> type) {
